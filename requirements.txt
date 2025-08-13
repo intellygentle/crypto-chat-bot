@@ -1,0 +1,35 @@
+# # crypto-chatbot/requirements.txt
+# # This file lists the Python packages our project needs.
+
+
+
+# flask
+# python-dotenv
+# pypdf
+# python-docx
+# pillow
+# pytesseract
+# sentence-transformers
+# faiss-cpu
+# numpy
+# openai
+# transformers
+# torch
+# werkzeug
+
+
+flask
+python-dotenv
+pypdf
+python-docx
+pillow
+pytesseract
+sentence-transformers
+faiss-cpu
+numpy
+openai
+transformers
+torch
+requests
+werkzeug
+groq

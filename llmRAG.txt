@@ -1,0 +1,411 @@
+
+
+## File: ./static/scripts.js
+
+```
+// crypto-chatbot/static/scripts.js
+// This file handles the user interaction on the webpage.
+
+document.addEventListener("DOMContentLoaded", () => {
+    const chatBox = document.getElementById("chat-box");
+    const userInput = document.getElementById("user-input");
+    const sendBtn = document.getElementById("send-btn");
+
+    // Initialize the Showdown converter
+    const converter = new showdown.Converter();
+
+    // Function to add a message to the chat box
+    function addMessage(message, sender) {
+        const messageElement = document.createElement("div");
+        messageElement.classList.add("message", sender === "user" ? "user-message" : "bot-message");
+        
+        const p = document.createElement("p");
+
+        if (sender === "bot") {
+            // If the message is from the bot, convert Markdown to HTML
+            const html = converter.makeHtml(message);
+            p.innerHTML = html;
+        } else {
+            // If it's from the user, just display plain text
+            p.textContent = message;
+        }
+        
+        messageElement.appendChild(p);
+        
+        chatBox.appendChild(messageElement);
+        // Scroll to the bottom of the chat box
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    // Function to send a message to the backend
+    async function sendMessage() {
+        const message = userInput.value.trim();
+        if (message === "") return;
+
+        addMessage(message, "user");
+        userInput.value = "";
+
+        // Add a "thinking" indicator for the bot
+        addMessage("Thinking...", "bot");
+
+        try {
+            const response = await fetch("/send_message", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({ message: message }),
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            const data = await response.json();
+
+            // Remove the "Thinking..." message
+            const thinkingMessage = chatBox.querySelector(".bot-message:last-child");
+            chatBox.removeChild(thinkingMessage);
+
+            addMessage(data.response, "bot");
+
+        } catch (error) {
+            console.error("Error sending message:", error);
+            addMessage("Sorry, something went wrong. Please try again.", "bot");
+        }
+    }
+
+    // Event listeners
+    sendBtn.addEventListener("click", sendMessage);
+    userInput.addEventListener("keypress", (event) => {
+        if (event.key === "Enter") {
+            sendMessage();
+        }
+    });
+});
+
+```
+
+
+## File: ./static/styles.css
+
+```
+/* crypto-chatbot/static/styles.css */
+/* This file adds all the styling to our chat interface. */
+
+body {
+    font-family: 'Inter', sans-serif;
+    background-color: #f0f2f5;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    margin: 0;
+    color: #333;
+}
+
+.chat-container {
+    width: 90%;
+    max-width: 600px;
+    height: 80vh;
+    background-color: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.chat-header {
+    background-color: #4a90e2;
+    color: white;
+    padding: 20px;
+    text-align: center;
+    border-bottom: 1px solid #ddd;
+}
+
+.chat-header h2 {
+    margin: 0;
+    font-size: 1.5rem;
+}
+
+.chat-header p {
+    margin: 5px 0 0;
+    font-size: 0.9rem;
+    opacity: 0.9;
+}
+
+.chat-box {
+    flex-grow: 1;
+    padding: 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.message {
+    max-width: 80%;
+    padding: 12px 18px;
+    border-radius: 18px;
+    margin-bottom: 15px;
+    line-height: 1.5;
+}
+
+.user-message {
+    background-color: #4a90e2;
+    color: white;
+    align-self: flex-end;
+    border-bottom-right-radius: 4px;
+}
+
+.bot-message {
+    background-color: #e9e9eb;
+    color: #333;
+    align-self: flex-start;
+    border-bottom-left-radius: 4px;
+}
+
+.chat-input-area {
+    display: flex;
+    padding: 20px;
+    border-top: 1px solid #ddd;
+    background-color: #f9f9f9;
+}
+
+#user-input {
+    flex-grow: 1;
+    border: 1px solid #ccc;
+    border-radius: 20px;
+    padding: 12px 18px;
+    font-size: 1rem;
+    outline: none;
+    transition: border-color 0.3s;
+}
+
+#user-input:focus {
+    border-color: #4a90e2;
+}
+
+#send-btn {
+    background-color: #4a90e2;
+    color: white;
+    border: none;
+    border-radius: 20px;
+    padding: 12px 25px;
+    margin-left: 10px;
+    cursor: pointer;
+    font-size: 1rem;
+    font-weight: 500;
+    transition: background-color 0.3s;
+}
+
+#send-btn:hover {
+    background-color: #357abd;
+}
+
+```
+
+
+## File: ./app.py
+
+```
+# crypto-chatbot/app.py
+# This is the main backend file for our RAG-powered chatbot.
+
+import os
+from flask import Flask, render_template, request, jsonify
+from dotenv import load_dotenv
+
+# Import LangChain components from their new locations
+from langchain_google_genai import GoogleGenerativeAI, GoogleGenerativeAIEmbeddings
+from langchain_community.vectorstores import FAISS # <-- UPDATED IMPORT
+from langchain_community.document_loaders import PyPDFDirectoryLoader # <-- UPDATED IMPORT
+from langchain.text_splitter import RecursiveCharacterTextSplitter
+from langchain.chains import ConversationalRetrievalChain
+from langchain.memory import ConversationBufferMemory
+
+# --- Configuration ---
+# Load environment variables from a .env file
+load_dotenv()
+api_key = os.getenv("GEMINI_API_KEY")
+
+if not api_key:
+    raise ValueError("GEMINI_API_KEY not found. Make sure you have a .env file with your key.")
+
+# --- Global Variables ---
+# We will store the conversational chain in a global variable
+conversational_chain = None
+chat_history = []
+
+# --- Flask App Initialization ---
+app = Flask(__name__)
+
+# --- RAG Pipeline Setup ---
+def setup_rag_pipeline():
+    """
+    This function sets up the entire RAG pipeline.
+    It loads documents, splits them, creates embeddings,
+    and initializes the conversational chain.
+    This function is called only once when the server starts.
+    """
+    global conversational_chain
+    print("Setting up RAG pipeline...")
+
+    # 1. Load Documents
+    # It will look for all PDF files in the 'docs' directory.
+    loader = PyPDFDirectoryLoader("docs")
+    documents = loader.load()
+    if not documents:
+        print("WARNING: No documents found in the 'docs' directory. The bot's primary functionality of reading your docs is disabled.")
+        return
+
+    # 2. Split Documents into Chunks
+    # This splits the loaded documents into smaller chunks for processing.
+    text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=100)
+    texts = text_splitter.split_documents(documents)
+
+    # 3. Create Embeddings and Vector Store
+    # This converts the text chunks into numerical vectors and stores them.
+    embeddings = GoogleGenerativeAIEmbeddings(model="models/embedding-001", google_api_key=api_key)
+    vector_store = FAISS.from_documents(texts, embeddings)
+
+    # 4. Create Conversational Chain
+    # This chain combines the language model with the document retriever.
+    memory = ConversationBufferMemory(memory_key="chat_history", return_messages=True)
+    llm = GoogleGenerativeAI(model="gemini-1.5-flash", temperature=0.7, google_api_key=api_key)
+    
+    conversational_chain = ConversationalRetrievalChain.from_llm(
+        llm=llm,
+        retriever=vector_store.as_retriever(),
+        memory=memory
+    )
+    print("RAG pipeline is ready!")
+
+
+# --- Routes ---
+@app.route("/")
+def index():
+    """Renders the main HTML page."""
+    return render_template("index.html")
+
+@app.route("/send_message", methods=["POST"])
+def send_message():
+    """
+    Handles messages from the user, uses the RAG chain to get a response,
+    and returns it to the frontend.
+    """
+    global chat_history
+    user_message = request.json["message"]
+
+    if conversational_chain is None:
+        return jsonify({"response": "I'm sorry, my document knowledge base isn't set up. Please add PDF files to the 'docs' folder and restart the server."})
+
+    # Get a response from the conversational chain
+    result = conversational_chain({"question": user_message, "chat_history": chat_history})
+    bot_response = result["answer"]
+
+    # Update chat history
+    chat_history.append((user_message, bot_response))
+
+    return jsonify({"response": bot_response})
+
+# --- Main Execution ---
+if __name__ == "__main__":
+    # Setup the RAG pipeline before starting the server
+    setup_rag_pipeline()
+    app.run(debug=True, use_reloader=False) # use_reloader=False is important to avoid re-running setup
+
+```
+
+
+## File: ./templates/index.html
+
+```
+<!-- crypto-chatbot/templates/index.html -->
+<!-- This file defines the structure of our chat webpage. -->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crypto Companion</title>
+    <!-- Link to our CSS file for styling -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <!-- Google Fonts for a nice, clean look -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- ADDED THIS LINE: Include the Showdown.js library for Markdown rendering -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/showdown/2.1.0/showdown.min.js"></script>
+</head>
+<body>
+
+    <div class="chat-container">
+        <div class="chat-header">
+            <h2>Crypto Companion Bot</h2>
+            <p>Your guide to the world of crypto projects.</p>
+        </div>
+        <div class="chat-box" id="chat-box">
+            <!-- Chat messages will appear here -->
+            <div class="message bot-message">
+                <p>Hello! I'm your Crypto Companion. Ask me anything about the projects I've learned about.</p>
+            </div>
+        </div>
+        <div class="chat-input-area">
+            <input type="text" id="user-input" placeholder="Type your message here...">
+            <button id="send-btn">Send</button>
+        </div>
+    </div>
+
+    <!-- Link to our JavaScript file for functionality -->
+    <script src="{{ url_for('static', filename='scripts.js') }}"></script>
+</body>
+</html>
+
+```
+
+
+## File: ./docs/fogoTestnet.txt
+
+```
+Fogo Testnet is Live
+Fogo is the first execution layer prioritizing performance above all else, laying the foundation for the most optimized and seamless onchain trading experience ever built.
+
+March 30, 2025
+
+Phase 0 of the Fogo testnet is officially live, setting a new precedent for blockchain performance. Fogo is able to achieve exceptionally low latency and high throughput due to its innovative consensus design, colocated validator set, and Firedancer implementation—positioning the chain as the fastest SVM-based L1 to exist. By enabling institutional-grade finance onchain, Fogo aims to offer the best vertically integrated trading experience on the market.
+
+During this initial phase of testnet release, the chain will be permissioned as we begin to work with a select group of elite developers and partners to lay the foundation of the Fogo ecosystem. This permissioned approach ensures that key performance and reliability benchmarks are hit prior to a broader rollout. If you’re a builder and want to get involved, please reach out.
+
+As a purpose-built chain, Fogo is specifically designed for real-time trading experiences that close the gap on centralized finance. Fogo combines a curated validator set, native price feeds, an enshrined DEX, and colocated liquidity provider vaults to offer a new trading experience entirely.
+
+Additionally, Fogo maintains decentralization and security through a distributed set of validators, but the nodes are colocated in different cities around the world that activate during peak trading hours in specific regions. If a certain set of nodes malfunction, consensus moves to maintain network resilience. In devnet, Fogo achieved 20ms block time and 45k TPS.
+
+“As former traders who have been working with different L1’s over the last few years, the Fogo team has always been interested in developing a blockchain that enables a more efficient and organized onchain trading experience that benefits the whole space,” said Doug Colkitt, initial contributor at Fogo. “The Firedancer Open Source project caught our attention as the first step in getting closer to that vision, but some of the decentralization tradeoffs, such as global consensus and client diversity, mean the benefits of Firedancer would not be fully realized. Fogo challenges that by leveraging the Firedancer open source client alongside an innovative multi-local consensus, and making other smart tradeoffs to optimize for performance and familiarity to the modern trading community.”
+
+The testnet is not available to the public yet, allowing for rigorous building and testing in a controlled environment with select developers and institutions. This closed approach ensures that key performance benchmarks are hit prior to a broader rollout.
+
+For more information about Fogo’s testnet, please visit fogo.io and follow on X.
+
+About Fogo
+Fogo is a next-generation L1 blockchain designed to deliver the best on-chain trading experience ever. With its unique architecture and Firedancer implementation, the chain offers low latency, near-instant finality, and unparalleled scalability. As a purpose-built blockchain, Fogo will incorporate a carefully constructed, vertically integrated tech stack. This includes a curated validator set, native price feeds, an enshrined DEX, and colocated liquidity providers to create a truly differentiated trading environment. Backed by a team of trading and engineering experts and driven by a vision to redefine what’s possible, Fogo is setting the standard for high-performance blockchain infrastructure.
+
+```
+
+
+## File: ./requirements.txt
+
+```
+# crypto-chatbot/requirements.txt
+# This file lists the Python packages our project needs.
+
+flask
+google-generativeai
+python-dotenv
+langchain-google-genai
+langchain
+pypdf
+faiss-cpu
+langchain-community
+```

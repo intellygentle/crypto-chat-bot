@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Crypto Companion</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/showdown/2.1.0/showdown.min.js"></script>
+  <!-- Puter client (used as client-side fallback) -->
+  <script src="https://js.puter.com/v2/"></script>
+</head>
+<body>
+  <div class="chat-container">
+    <div class="chat-header">
+      <h2>Crypto Companion Bot</h2>
+      <p>Your guide to projects and testnets.</p>
+      <a class="admin-link" href="{{ url_for('admin.login') }}">Admin</a>
+    </div>
+
+    <div style="padding:10px; display:flex; gap:10px; align-items:center;">
+      <label for="project-select" style="font-size:0.9rem;">Project (optional):</label>
+      <select id="project-select" style="padding:6px;border-radius:6px;">
+        <option value="">— All projects —</option>
+        {% for key, proj in projects.items() %}
+        <option value="{{ key }}">{{ proj.get('name', key) }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="chat-box" id="chat-box">
+      <div class="message bot-message">
+        <p>Hello! I'm your Crypto Companion. Ask about a project or testnet and I'll use the docs I've learned.</p>
+      </div>
+    </div>
+
+    <div class="chat-input-area">
+      <input id="user-input" type="text" placeholder="Type your message here..." />
+      <button id="send-btn">Send</button>
+    </div>
+  </div>
+  <script src="{{ url_for('static', filename='scripts.js') }}"></script>
+</body>
+</html>

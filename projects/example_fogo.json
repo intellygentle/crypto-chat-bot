@@ -1,0 +1,8 @@
+{
+  "project": "fogo",
+  "name": "Fogo Testnet",
+  "rpc": "https://rpc.fogo.example",
+  "explorer": "https://explorer.fogo.example",
+  "faucet": "https://faucet.fogo.example",
+  "notes": "Permissioned Phase 0 — contact team to gain access. See docs for performance characteristics and validator setup."
+}

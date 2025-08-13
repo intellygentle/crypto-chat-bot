@@ -1,0 +1,21 @@
+Fogo Testnet is Live
+Fogo is the first execution layer prioritizing performance above all else, laying the foundation for the most optimized and seamless onchain trading experience ever built.
+
+March 30, 2025
+
+Phase 0 of the Fogo testnet is officially live, setting a new precedent for blockchain performance. Fogo is able to achieve exceptionally low latency and high throughput due to its innovative consensus design, colocated validator set, and Firedancer implementation—positioning the chain as the fastest SVM-based L1 to exist. By enabling institutional-grade finance onchain, Fogo aims to offer the best vertically integrated trading experience on the market.
+
+During this initial phase of testnet release, the chain will be permissioned as we begin to work with a select group of elite developers and partners to lay the foundation of the Fogo ecosystem. This permissioned approach ensures that key performance and reliability benchmarks are hit prior to a broader rollout. If you’re a builder and want to get involved, please reach out.
+
+As a purpose-built chain, Fogo is specifically designed for real-time trading experiences that close the gap on centralized finance. Fogo combines a curated validator set, native price feeds, an enshrined DEX, and colocated liquidity provider vaults to offer a new trading experience entirely.
+
+Additionally, Fogo maintains decentralization and security through a distributed set of validators, but the nodes are colocated in different cities around the world that activate during peak trading hours in specific regions. If a certain set of nodes malfunction, consensus moves to maintain network resilience. In devnet, Fogo achieved 20ms block time and 45k TPS.
+
+“As former traders who have been working with different L1’s over the last few years, the Fogo team has always been interested in developing a blockchain that enables a more efficient and organized onchain trading experience that benefits the whole space,” said Doug Colkitt, initial contributor at Fogo. “The Firedancer Open Source project caught our attention as the first step in getting closer to that vision, but some of the decentralization tradeoffs, such as global consensus and client diversity, mean the benefits of Firedancer would not be fully realized. Fogo challenges that by leveraging the Firedancer open source client alongside an innovative multi-local consensus, and making other smart tradeoffs to optimize for performance and familiarity to the modern trading community.”
+
+The testnet is not available to the public yet, allowing for rigorous building and testing in a controlled environment with select developers and institutions. This closed approach ensures that key performance benchmarks are hit prior to a broader rollout.
+
+For more information about Fogo’s testnet, please visit fogo.io and follow on X.
+
+About Fogo
+Fogo is a next-generation L1 blockchain designed to deliver the best on-chain trading experience ever. With its unique architecture and Firedancer implementation, the chain offers low latency, near-instant finality, and unparalleled scalability. As a purpose-built blockchain, Fogo will incorporate a carefully constructed, vertically integrated tech stack. This includes a curated validator set, native price feeds, an enshrined DEX, and colocated liquidity providers to create a truly differentiated trading environment. Backed by a team of trading and engineering experts and driven by a vision to redefine what’s possible, Fogo is setting the standard for high-performance blockchain infrastructure.
